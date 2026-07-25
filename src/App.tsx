@@ -7,7 +7,7 @@ import {
 
 import DefinitionDeck, { TermDefinition } from './components/DefinitionDeck';
 import SegmentSuggestions from './components/SegmentSuggestions';
-import Spinner from './components/Spinner';
+import Spinner from '@components/Spinner';
 
 /* Chinese segmenter */
 const segmenterZh = new Intl.Segmenter('zh', { granularity: 'word' });
@@ -38,7 +38,6 @@ const charMappings = await fetch('char-mappings.json').then((res) =>
 /*
  * Icons and graphics
  */
-const clipBoardIcon = <ClipboardIcon className="size-6 stroke-2" />;
 const spinnerIcon = (
   <Spinner className="size-6 rotate-60 stroke-4 text-zinc-100" />
 );
@@ -239,7 +238,7 @@ const App = (): ReactNode => {
             type="button"
             onClick={handleClipboardPaste}
           >
-            {clipBoardIcon}
+            <ClipboardIcon className="size-6 stroke-2" />
           </button>
 
           {/* Search Button */}
