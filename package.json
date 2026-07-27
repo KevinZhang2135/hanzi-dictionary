@@ -14,14 +14,14 @@
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
-    "@paddleocr/paddleocr-js": "^0.4.2",
     "@tailwindcss/vite": "^4.3.3",
-    "onnxruntime-web": "^1.27.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "tailwindcss": "^4.3.3"
+    "tailwindcss": "^4.3.3",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
+    "@types/node": "^26.1.1",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@typescript-eslint/eslint-plugin": "^8.65.0",

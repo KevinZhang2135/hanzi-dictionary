@@ -12,19 +12,12 @@ import Spinner from '@components/Spinner';
 /* Chinese segmenter */
 const segmenterZh = new Intl.Segmenter('zh', { granularity: 'word' });
 
-/*
- * Uses PaddleOCR by Baidu for recognizing characters in the clipboard
- * Tesseract works as well, but PaddleOCR handles better with CJK characters
- */
-// import { PaddleOCR } from '@paddleocr/paddleocr-js';
-// const ocr = await PaddleOCR.create({
-//   lang: 'ch',
-//   ortOptions: { wasmPaths: '/wasm/', simd: false },
-//   models: {
-//     det: 'models/PP-OCRv5_server_det_infer.onnx',
-//     rec: 'models/PP-OCRv5_server_rec_infer.onnx',
-//   },
-// });
+/* Tesseract OCR */
+import { createWorker } from 'tesseract.js';
+import workerPath from 'tesseract.js/dist/worker.min.js?url';
+
+// Will not work on all devices, but works for Chrome Extensions
+import corePath from 'tesseract.js-core/tesseract-core-simd.wasm.js?url';
 
 /*
  * Imports dictionary entries for Chinese characters and phrases and mappings
@@ -38,8 +31,10 @@ const charMappings = await fetch('char-mappings.json').then((res) =>
 /*
  * Icons and graphics
  */
+const clipboardIcon = <ClipboardIcon className="size-6 stroke-2" />;
+const searchIcon = <MagnifyingGlassIcon className="size-6 stroke-2" />;
 const spinnerIcon = (
-  <Spinner className="size-6 rotate-60 stroke-4 text-zinc-100" />
+  <Spinner className="size-6 rotate-60 stroke-2 text-zinc-100" />
 );
 
 /**
@@ -69,7 +64,23 @@ const App = (): ReactNode => {
   // The set of definitions associated with `searchTerm`
   const [definitions, setDefinitions] = useState<TermDefinition[]>([]);
 
-  // Initializes PaddleOCR
+  // Initializing Tesseract
+  const [workerInProgress, setWorkerInProgress] = useState<boolean>(false);
+  const [worker, setWorker] = useState<Tesseract.Worker | null>(null);
+  useEffect(() => {
+    // Attempts to load SIMD core path
+    createWorker(['chi_sim', 'chi_tra'], 1, {
+      workerPath,
+      langPath: 'trained-data',
+      corePath,
+      workerBlobURL: false,
+      cacheMethod: 'refresh',
+    }).then(setWorker);
+
+    return () => {
+      worker?.terminate();
+    };
+  }, []);
 
   /**
    * Looks up the term in the dictionary and clears the {@code searchTerm}. If
@@ -129,31 +140,80 @@ const App = (): ReactNode => {
   };
 
   /**
+   * Upscales the image blob and converts it to base64 encoding. If the image is
+   * already larger than `(maxWidth, maxHeight)`, the image is unaffected.
+   * Upscaling the image will not distort the image; the image will fit within
+   * `(maxWidth, maxHeight)` similar to "object-fit: contain", leaving empty
+   * space if necessary
+   *
+   * @param blob Image blob to resize
+   * @param maxWidth The width of container the image will be resized to fit
+   * @param maxHeight The height of container the image will be resized to fit
+   * @returns Base64 encoding of the resized image
+   */
+  const upscaleImage = async (
+    blob: Blob,
+    minWidth = 800,
+    minHeight = 800
+  ): Promise<string> => {
+    // Initializes fileReader, image, and canvas
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const fileReader = new FileReader();
+      fileReader.onload = () => resolve(fileReader.result as string);
+      fileReader.onerror = () => reject(fileReader.error);
+      fileReader.readAsDataURL(blob);
+    });
+
+    const image = new Image();
+    image.src = dataUrl;
+
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error('Failed to load image.'));
+    });
+
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    if (!context) {
+      throw new Error('Unable to create canvas context.');
+    }
+
+    // Ratio to increase the width / height to fit the canvas without warping
+    // Images too large will not be scaled down
+    const scale = Math.min(minWidth / image.width, minHeight / image.height, 1);
+
+    // Canvas width / height
+    const width = Math.max(1, Math.round(image.width * scale));
+    const height = Math.max(1, Math.round(image.height * scale));
+
+    canvas.width = width;
+    canvas.height = height;
+    context.drawImage(image, 0, 0, width, height);
+
+    return canvas.toDataURL('image/png');
+  };
+
+  /**
    * Handles pasting from the clipboard. If text is found, it is used as the
-   * search term. If an image is found, it is processed using Tesseract OCR to
+   * search term. If an image is found, it is processed using Tesseract to
    * extract text before being used as the search term.
    */
   const handleClipboardPaste = async () => {
-    // if (!worker) return;
     const clipboard = (await navigator.clipboard.read())[0];
     // Retrieve image from clipboard
     if (clipboard.types.includes('image/png')) {
-      console.log('Handling clipboard image');
-      const image64 = await clipboard.getType('image/png');
-      // ocr.predict(image64).then((data) => console.log(data[0]));
-      // Recognize text from image using Paddle OCR and search for it
-      // processImage
-      //   .recognize(await image64.arrayBuffer())
-      //   .then((data: any) => console.log(data));
+      const image64 = (await clipboard
+        .getType('image/png')
+        .then(upscaleImage)) as string;
 
-      // ocr
-      //   .recognize(image64)
-      //   .then(
-      //     ({ data: { text } }) =>
-      //       text && setSearchTerm(text.replaceAll(/\s/g, ''))
-      //   );
+      // Recognize text from image using Tesseract OCR and search for it
+      worker
+        ?.recognize(image64)
+        .then(
+          ({ data: { text } }) =>
+            text && setSearchTerm(text.replaceAll(/\s/g, ''))
+        );
     }
-
     // Retrieve text from clipboard
     else if (clipboard.types.includes('text/plain')) {
       clipboard
@@ -236,9 +296,13 @@ const App = (): ReactNode => {
               transition-color duration-300 hover:text-rose-500
               disabled:cursor-progress disabled:text-zinc-400"
             type="button"
-            onClick={handleClipboardPaste}
+            disabled={worker === null || workerInProgress}
+            onClick={() => {
+              setWorkerInProgress(true);
+              handleClipboardPaste().then(() => setWorkerInProgress(false));
+            }}
           >
-            <ClipboardIcon className="size-6 stroke-2" />
+            {workerInProgress ? spinnerIcon : clipboardIcon}
           </button>
 
           {/* Search Button */}
@@ -247,7 +311,7 @@ const App = (): ReactNode => {
               duration-300 hover:bg-rose-500 active:bg-rose-600"
             onClick={() => enterSearchTerm(searchTerm)}
           >
-            <MagnifyingGlassIcon className="size-5 stroke-3" />
+            {searchIcon}
           </button>
         </form>
       </div>
