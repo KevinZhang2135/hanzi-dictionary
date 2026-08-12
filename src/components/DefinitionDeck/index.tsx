@@ -11,14 +11,10 @@ interface TermDefinition {
 }
 
 const DefinitionDeck = ({
-  isDisplayed,
   definitions,
 }: {
-  isDisplayed: boolean;
   definitions: TermDefinition[];
 }): ReactNode => {
-
-  if (!isDisplayed) return;
   return (
     <div className="grow flex flex-col gap-4">
       {definitions.map((element, index) => {

@@ -18,6 +18,7 @@ import workerPath from 'tesseract.js/dist/worker.min.js?url';
 
 // Will not work on all devices, but works for Chrome Extensions
 import corePath from 'tesseract.js-core/tesseract-core-simd.wasm.js?url';
+import { cn } from './utils';
 
 /*
  * Imports dictionary entries for Chinese characters and phrases and mappings
@@ -252,23 +253,23 @@ const App = (): ReactNode => {
       )}
 
       {/* Search History and Definitions */}
-      <DefinitionDeck
-        isDisplayed={definitions.length > 0}
-        definitions={definitions}
-      />
+      {definitions.length > 0 && <DefinitionDeck definitions={definitions} />}
 
       {/* Input Bar */}
       <div
-        className={`${definitions.length > 0 ? 'sticky bottom-0' : ''} 
-          py-4 flex flex-col gap-2
-          bg-linear-to-t from-30% from-neutral-900 to-transparent`}
+        className={cn(
+          definitions.length > 0 && 'sticky bottom-0',
+          'py-4 flex flex-col gap-2',
+          'bg-linear-to-t from-30% from-neutral-900 to-transparent'
+        )}
       >
         {/* Segment Suggestions */}
-        <SegmentSuggestions
-          isDisplayed={segments.length > 0}
-          segments={segments}
-          enterSearchTerm={enterSearchTerm}
-        />
+        {segments.length > 0 && (
+          <SegmentSuggestions
+            segments={segments}
+            enterSearchTerm={enterSearchTerm}
+          />
+        )}
 
         {/* Search Input */}
         <form

@@ -1,12 +1,10 @@
 import { ReactNode } from 'react';
 
 const SegmentSuggestions = (props: {
-  isDisplayed: boolean;
   segments: string[];
   enterSearchTerm: (term: string) => void;
 }): ReactNode => {
-  const { isDisplayed, segments, enterSearchTerm } = props;
-  if (!isDisplayed) return;
+  const { segments, enterSearchTerm } = props;
 
   return (
     <div
