@@ -35,12 +35,16 @@
 }
 
 h1 {
-  @apply text-xl md:text-2xl font-medium;
+  @apply text-zinc-100 text-xl md:text-2xl font-medium;
+}
+
+p, span {
+  @apply text-zinc-300 text-sm md:text-base;
 }
 
 @layer components {
   .button {
-    @apply px-4 py-3 flex items-center gap-2 rounded-lg enabled:cursor-pointer;
+    @apply p-3 flex items-center gap-2 rounded-lg enabled:cursor-pointer;
   }
 
   .body-text {

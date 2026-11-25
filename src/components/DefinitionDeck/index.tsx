@@ -1,20 +1,13 @@
 // React and components
 import { ReactNode } from 'react';
-import DefinitionCard from './DefinitionCard';
 
-// TS types
-interface TermDefinition {
-  traditional: string;
-  simplified: string;
-  pinyin: string;
-  glossary: string[];
-}
+import DefinitionCard from '@components/DefinitionDeck/DefinitionCard';
+import { TermDefinition } from '@utils/types';
 
-const DefinitionDeck = ({
-  definitions,
-}: {
+const DefinitionDeck = (props: {
   definitions: TermDefinition[];
 }): ReactNode => {
+  const { definitions } = props;
   return (
     <div className="grow flex flex-col gap-4">
       {definitions.map((element, index) => {
@@ -34,4 +27,3 @@ const DefinitionDeck = ({
 };
 
 export default DefinitionDeck;
-export type { TermDefinition };

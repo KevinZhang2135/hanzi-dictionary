@@ -1,15 +1,22 @@
 import { ReactNode } from 'react';
+import type { ClassValue } from 'clsx';
+
+import { cn } from '@utils/utils.ts';
 
 const SegmentSuggestions = (props: {
+  className?: ClassValue;
   segments: string[];
   enterSearchTerm: (term: string) => void;
 }): ReactNode => {
-  const { segments, enterSearchTerm } = props;
+  const { className, segments, enterSearchTerm } = props;
 
   return (
     <div
-      className="flex flex-nowrap gap-2 overflow-x-auto overflow-y-hidden 
-        text-base md:text-lg text-nowrap text-zinc-100"
+      className={cn(
+        'flex flex-nowrap gap-2 overflow-x-auto overflow-y-hidden',
+        'text-base md:text-lg text-nowrap text-zinc-100',
+        className
+      )}
     >
       {segments.map((segment, index) => {
         return (

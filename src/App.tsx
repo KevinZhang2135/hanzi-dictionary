@@ -5,9 +5,12 @@ import {
   ClipboardIcon,
 } from '@heroicons/react/24/outline';
 
-import DefinitionDeck, { TermDefinition } from './components/DefinitionDeck';
-import SegmentSuggestions from './components/SegmentSuggestions';
+import DefinitionDeck from '@components/DefinitionDeck';
+import SegmentSuggestions from '@components/SegmentSuggestions';
 import Spinner from '@components/Spinner';
+
+import { TermDefinition } from '@utils/types';
+import { cn } from '@utils/utils.ts';
 
 /* Chinese segmenter */
 const segmenterZh = new Intl.Segmenter('zh', { granularity: 'word' });
@@ -18,7 +21,8 @@ import workerPath from 'tesseract.js/dist/worker.min.js?url';
 
 // Will not work on all devices, but works for Chrome Extensions
 import corePath from 'tesseract.js-core/tesseract-core-simd.wasm.js?url';
-import { cn } from './utils';
+import Instructions from '@components/Instructions';
+import HandwritingCanvas from '@components/HandwritingCanvas';
 
 /*
  * Imports dictionary entries for Chinese characters and phrases and mappings
@@ -35,7 +39,7 @@ const charMappings = await fetch('char-mappings.json').then((res) =>
 const clipboardIcon = <ClipboardIcon className="size-6 stroke-2" />;
 const searchIcon = <MagnifyingGlassIcon className="size-6 stroke-2" />;
 const spinnerIcon = (
-  <Spinner className="size-6 rotate-60 stroke-2 text-zinc-100" />
+  <Spinner className={'size-6 rotate-60 stroke-2 text-zinc-100'} />
 );
 
 /**
@@ -226,7 +230,7 @@ const App = (): ReactNode => {
 
   return (
     <div
-      className="m-auto min-w-75 max-w-200 min-h-screen px-4 md:px-8
+      className="m-auto min-w-xs max-w-5xl min-h-screen px-4 md:px-8
         flex flex-col text-zinc-100 animate-appear"
     >
       <h1
@@ -238,22 +242,10 @@ const App = (): ReactNode => {
       </h1>
 
       {/* Instructions; disappears upon searching */}
-      {definitions.length === 0 && (
-        <div className="flex flex-col gap-2 body-text text-zinc-300">
-          <p>
-            Input any Chinese character or phrase in the search bar to look up
-            its Pinyin and English definition. Text as well as images on the
-            clipboard can be searched via the clipboard icon.
-          </p>
-          <p>
-            If the phrase is not found, it will be spliced into its constituent
-            segments as suggestions.
-          </p>
-        </div>
-      )}
-
+      {definitions.length === 0 && <Instructions />}
+      <HandwritingCanvas />
       {/* Search History and Definitions */}
-      {definitions.length > 0 && <DefinitionDeck definitions={definitions} />}
+      {/* {definitions.length > 0 && <DefinitionDeck definitions={definitions} />} */}
 
       {/* Input Bar */}
       <div
@@ -271,40 +263,45 @@ const App = (): ReactNode => {
           />
         )}
 
-        {/* Search Input */}
-        <form
-          id="search-input"
-          className="body-text flex bg-zinc-950/50 rounded-lg backdrop-blur-xs"
-          onSubmit={(e) => e.preventDefault()}
-        >
-          {/* Search Input Field */}
-          <input
-            autoFocus
-            id="character-input"
-            className="button min-w-30 flex-1 text-ellipsis cursor-text
-              placeholder:text-zinc-300 placeholder:italic"
-            type="text"
-            value={searchTerm}
-            placeholder="Enter a Chinese character or phrase"
-            autoComplete="off"
-            onChange={(e) => setSearchTerm(e.target.value)}
-            onKeyDown={(e) => handleEnterKey(e)}
-          />
-
-          {/* Clipboard Paste Button */}
-          <button
-            className="button
-              transition-color duration-300 hover:text-rose-500
-              disabled:cursor-progress disabled:text-zinc-400"
-            type="button"
-            disabled={worker === null || workerInProgress}
-            onClick={() => {
-              setWorkerInProgress(true);
-              handleClipboardPaste().then(() => setWorkerInProgress(false));
-            }}
+        <div className="flex gap-2">
+          {/* Search Input */}
+          <form
+            id="search-input"
+            className="grow body-text flex 
+              bg-zinc-950/50 rounded-lg backdrop-blur-xs"
+            onSubmit={(e) => e.preventDefault()}
           >
-            {workerInProgress ? spinnerIcon : clipboardIcon}
-          </button>
+            {/* Search Input Field */}
+            <input
+              autoFocus
+              id="character-input"
+              className="button min-w-30 flex-1 text-ellipsis cursor-text
+                placeholder:text-zinc-300 placeholder:italic"
+              type="text"
+              value={searchTerm}
+              placeholder="Enter a Chinese character or phrase"
+              autoComplete="off"
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onKeyDown={(e) => handleEnterKey(e)}
+              onPaste={handleClipboardPaste}
+            />
+
+            {/* Clipboard Paste Button */}
+            <button
+              className="button
+                transition-color duration-300 hover:text-rose-500
+                disabled:cursor-progress disabled:text-zinc-400"
+              type="button"
+              data-interestfor="clipboard-tooltip"
+              disabled={worker === null || workerInProgress}
+              onClick={() => {
+                setWorkerInProgress(true);
+                handleClipboardPaste().then(() => setWorkerInProgress(false));
+              }}
+            >
+              {workerInProgress ? spinnerIcon : clipboardIcon}
+            </button>
+          </form>
 
           {/* Search Button */}
           <button
@@ -314,7 +311,7 @@ const App = (): ReactNode => {
           >
             {searchIcon}
           </button>
-        </form>
+        </div>
       </div>
     </div>
   );

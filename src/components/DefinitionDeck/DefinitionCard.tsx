@@ -1,14 +1,9 @@
 // React and components
 import { ReactNode } from 'react';
+import { TermDefinition } from '@utils/types';
 
-// TS types
-import { TermDefinition } from '.';
-
-const DefinitionCard = ({
-  definition,
-}: {
-  definition: TermDefinition;
-}): ReactNode => {
+const DefinitionCard = (props: { definition: TermDefinition }): ReactNode => {
+  const { definition } = props;
   return (
     <div
       className="px-4 py-3 block bg-white/5 rounded-lg   
@@ -19,10 +14,8 @@ const DefinitionCard = ({
         {definition.traditional} )
       </h2>
 
-      <p className="body-text text-zinc-300">Pinyin: {definition.pinyin}</p>
-      <p className="body-text text-zinc-300">
-        Definition: {definition.glossary.join('; ')}
-      </p>
+      <p>Pinyin: {definition.pinyin}</p>
+      <p>Definition: {definition.glossary.join('; ')}</p>
     </div>
   );
 };
