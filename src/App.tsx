@@ -1,14 +1,18 @@
 /* React and components */
 import { ReactNode, useEffect, useState } from 'react';
-import {
-  MagnifyingGlassIcon,
-  ClipboardIcon,
-} from '@heroicons/react/24/outline';
 
 import DefinitionDeck from '@components/DefinitionDeck';
 import SegmentSuggestions from '@components/SegmentSuggestions';
+
+/* Icons */
+import {
+  ClipboardIcon,
+  MagnifyingGlassIcon,
+  PencilSquareIcon,
+} from '@heroicons/react/24/outline';
 import Spinner from '@components/Spinner';
 
+/* Misc utility */
 import { TermDefinition } from '@utils/types';
 import { cn } from '@utils/utils.ts';
 
@@ -33,14 +37,11 @@ const charMappings = await fetch('char-mappings.json').then((res) =>
   res.json()
 );
 
-/*
- * Icons and graphics
- */
+/* Icons and graphics */
 const clipboardIcon = <ClipboardIcon className="size-6 stroke-2" />;
+const handwriteIcon = <PencilSquareIcon className="size-6 stroke-2" />;
 const searchIcon = <MagnifyingGlassIcon className="size-6 stroke-2" />;
-const spinnerIcon = (
-  <Spinner className={'size-6 rotate-60 stroke-2 text-zinc-100'} />
-);
+const spinnerIcon = <Spinner className={'size-6 rotate-60 stroke-2'} />;
 
 /**
  * Retrieves the dictionary entries for a specified term.
@@ -138,7 +139,7 @@ const App = (): ReactNode => {
   /**
    * Searches the input as if the search button was pressed upon pressing the
    * enter key
-   * @param {React.KeyboardEvent<HTMLInputElement>} e Browser event
+   * @param {React.KeyboardEvent<HTMLInputElement>} e Keyboard input event
    */
   const handleEnterKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     e.key === 'Enter' && enterSearchTerm(searchTerm);
@@ -212,12 +213,10 @@ const App = (): ReactNode => {
         .then(upscaleImage)) as string;
 
       // Recognize text from image using Tesseract OCR and search for it
-      worker
-        ?.recognize(image64)
-        .then(
-          ({ data: { text } }) =>
-            text && setSearchTerm(text.replaceAll(/\s/g, ''))
-        );
+      worker?.recognize(image64).then(({ data: { text } }) => {
+        text && setSearchTerm(text.replaceAll(/\s/g, ''));
+        setWorkerInProgress(false);
+      });
     }
     // Retrieve text from clipboard
     else if (clipboard.types.includes('text/plain')) {
@@ -230,11 +229,11 @@ const App = (): ReactNode => {
 
   return (
     <div
-      className="m-auto min-w-xs max-w-5xl min-h-screen px-4 md:px-8
+      className="m-auto min-w-xs max-w-3xl min-h-screen px-4 md:px-8
         flex flex-col text-zinc-100 animate-appear"
     >
       <h1
-        className="sticky top-0 py-4 
+        className="sticky top-0 py-4
           bg-linear-to-b from-30% from-neutral-900 to-transparent 
           backdrop-blur-xs"
       >
@@ -243,39 +242,39 @@ const App = (): ReactNode => {
 
       {/* Instructions; disappears upon searching */}
       {definitions.length === 0 && <Instructions />}
-      <HandwritingCanvas />
+      {/* <HandwritingCanvas /> */}
       {/* Search History and Definitions */}
-      {/* {definitions.length > 0 && <DefinitionDeck definitions={definitions} />} */}
+      {definitions.length > 0 && <DefinitionDeck definitions={definitions} />}
 
       {/* Input Bar */}
       <div
         className={cn(
-          definitions.length > 0 && 'sticky bottom-0',
-          'py-4 flex flex-col gap-2',
-          'bg-linear-to-t from-30% from-neutral-900 to-transparent'
+          'py-4 bg-linear-to-t from-30% from-neutral-900 to-transparent',
+          definitions.length > 0 && 'sticky bottom-0'
         )}
       >
         {/* Segment Suggestions */}
         {segments.length > 0 && (
           <SegmentSuggestions
+            className="max-xs:-mx-4 max-xs:px-4 pb-2"
             segments={segments}
             enterSearchTerm={enterSearchTerm}
           />
         )}
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 body-text">
           {/* Search Input */}
           <form
             id="search-input"
-            className="grow body-text flex 
-              bg-zinc-950/50 rounded-lg backdrop-blur-xs"
+            className="grow max-xs:w-full flex
+              bg-zinc-950/50 rounded-lg xs:rounded-r-none backdrop-blur-xs"
             onSubmit={(e) => e.preventDefault()}
           >
             {/* Search Input Field */}
             <input
               autoFocus
               id="character-input"
-              className="button min-w-30 flex-1 text-ellipsis cursor-text
+              className="button w-full xs:rounded-r-none text-ellipsis cursor-text
                 placeholder:text-zinc-300 placeholder:italic"
               type="text"
               value={searchTerm}
@@ -283,14 +282,24 @@ const App = (): ReactNode => {
               autoComplete="off"
               onChange={(e) => setSearchTerm(e.target.value)}
               onKeyDown={(e) => handleEnterKey(e)}
-              onPaste={handleClipboardPaste}
+              onPaste={() => {
+                setWorkerInProgress(true);
+                handleClipboardPaste();
+              }}
             />
+          </form>
 
+          {/* Other input options group */}
+          <div
+            className="xs:-ml-2 flex bg-zinc-950/50 
+              rounded-lg xs:rounded-l-none backdrop-blur-xs "
+          >
             {/* Clipboard Paste Button */}
             <button
               className="button
-                transition-color duration-300 hover:text-rose-500
-                disabled:cursor-progress disabled:text-zinc-400"
+                enabled:cursor-pointer transition-colors duration-300
+                disabled:cursor-progress disabled:text-zinc-400
+                hover:bg-rose-600 active:bg-rose-600"
               type="button"
               data-interestfor="clipboard-tooltip"
               disabled={worker === null || workerInProgress}
@@ -301,15 +310,28 @@ const App = (): ReactNode => {
             >
               {workerInProgress ? spinnerIcon : clipboardIcon}
             </button>
-          </form>
+            {/* Handwrite Button */}
+            <button
+              className="button
+                enabled:cursor-pointer transition-colors duration-300
+                disabled:cursor-progress disabled:text-zinc-400
+                hover:bg-rose-600 active:bg-rose-600"
+              type="button"
+              data-interestfor="clipboard-tooltip"
+            >
+              {handwriteIcon}
+            </button>
+          </div>
 
           {/* Search Button */}
           <button
-            className="button transition-color bg-rose-600 font-medium
+            className="button max-xs:grow flex gap-2 cursor-pointer 
+              transition-colors bg-rose-600 
               duration-300 hover:bg-rose-500 active:bg-rose-600"
             onClick={() => enterSearchTerm(searchTerm)}
           >
             {searchIcon}
+            Search
           </button>
         </div>
       </div>

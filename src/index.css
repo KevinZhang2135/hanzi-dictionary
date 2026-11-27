@@ -23,28 +23,31 @@
 
 :root {
   font-family: 'Noto Sans' sans-serif;
-  
+
   color-scheme: dark;
-  
+
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  @apply bg-neutral-900
+  scrollbar-width: thin;
+
+  @apply bg-neutral-900;
 }
 
 h1 {
   @apply text-zinc-100 text-xl md:text-2xl font-medium;
 }
 
-p, span {
+p,
+span {
   @apply text-zinc-300 text-sm md:text-base;
 }
 
 @layer components {
   .button {
-    @apply p-3 flex items-center gap-2 rounded-lg enabled:cursor-pointer;
+    @apply p-3 flex items-center rounded-lg;
   }
 
   .body-text {
