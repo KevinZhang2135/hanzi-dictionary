@@ -5,4 +5,10 @@ interface TermDefinition {
   glossary: string[];
 }
 
-export { type TermDefinition };
+interface PaddleImageInput {
+  width: number;
+  height: number;
+  data: Uint8Array;
+}
+
+export { type TermDefinition, type PaddleImageInput };

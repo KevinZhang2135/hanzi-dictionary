@@ -4,6 +4,8 @@ import { ReactNode, useEffect, useState } from 'react';
 import DefinitionDeck from '@components/DefinitionDeck';
 import SegmentSuggestions from '@components/SegmentSuggestions';
 
+import Instructions from '@components/Instructions';
+
 /* Icons */
 import {
   ClipboardIcon,
@@ -12,53 +14,27 @@ import {
 } from '@heroicons/react/24/outline';
 import Spinner from '@components/Spinner';
 
-/* Misc utility */
-import { TermDefinition } from '@utils/types';
-import { cn } from '@utils/utils.ts';
-
-/* Chinese segmenter */
-const segmenterZh = new Intl.Segmenter('zh', { granularity: 'word' });
-
-/* Tesseract OCR */
-import { createWorker } from 'tesseract.js';
-import workerPath from 'tesseract.js/dist/worker.min.js?url';
-
-// Will not work on all devices, but works for Chrome Extensions
-import corePath from 'tesseract.js-core/tesseract-core-simd.wasm.js?url';
-import Instructions from '@components/Instructions';
-import HandwritingCanvas from '@components/HandwritingCanvas';
-
-/*
- * Imports dictionary entries for Chinese characters and phrases and mappings
- * for traditional and simplified characters
- */
-const dictEntries = await fetch('cedict-ts.json').then((res) => res.json());
-const charMappings = await fetch('char-mappings.json').then((res) =>
-  res.json()
-);
-
-/* Icons and graphics */
 const clipboardIcon = <ClipboardIcon className="size-6 stroke-2" />;
 const handwriteIcon = <PencilSquareIcon className="size-6 stroke-2" />;
 const searchIcon = <MagnifyingGlassIcon className="size-6 stroke-2" />;
-const spinnerIcon = <Spinner className={'size-6 rotate-60 stroke-2'} />;
+const spinnerIcon = <Spinner className="size-6 stroke-2" />;
 
-/**
- * Retrieves the dictionary entries for a specified term.
- * @param {string} term The specified character or phrase to retrieve the
- *   dictionary entry for
- * @returns A list of dictionary entry objects for the specified term, or []
- *   if the term does not exist
- */
-const getDictEntries = (term: string): TermDefinition[] => {
-  // Check if the term exists in the dictionary entries and retrieves all
-  // definitions associated with the term.
-  if (term in charMappings) {
-    return charMappings[term].map((index: number) => dictEntries[index]);
-  }
+/* Misc utility */
+import { TermDefinition } from '@utils/types';
+import { cn, cedictCharToIndex, getDictEntries } from '@utils/utils.ts';
 
-  return [];
-};
+import { PaddleOcrService, parseRecognitionDictionary } from 'paddleocr';
+import * as ort from 'onnxruntime-web/wasm';
+
+import {
+  imageToPaddleInput,
+  loadPaddleOcr,
+  paddleOcrOrt,
+  ppOcrV5ClassCount,
+} from '@utils/paddleocrHandler';
+
+/* Chinese segmenter */
+const segmenterZh = new Intl.Segmenter('zh', { granularity: 'word' });
 
 const App = (): ReactNode => {
   // The text within the main search bar
@@ -70,21 +46,67 @@ const App = (): ReactNode => {
   // The set of definitions associated with `searchTerm`
   const [definitions, setDefinitions] = useState<TermDefinition[]>([]);
 
-  // Initializing Tesseract
-  const [workerInProgress, setWorkerInProgress] = useState<boolean>(false);
-  const [worker, setWorker] = useState<Tesseract.Worker | null>(null);
+  // PaddleOCR service owns the loaded ONNX sessions until it is destroyed.
+  const [ocrInProgress, setOcrInProgress] = useState<boolean>(true);
+  const [ocrService, setOcrService] = useState<PaddleOcrService | null>(null);
+
   useEffect(() => {
-    // Attempts to load SIMD core path
-    createWorker(['chi_sim', 'chi_tra'], 1, {
-      workerPath,
-      langPath: 'trained-data',
-      corePath,
-      workerBlobURL: false,
-      cacheMethod: 'refresh',
-    }).then(setWorker);
+    let isMounted = true;
+    let service: PaddleOcrService | null = null;
+
+    // Initializes Paddle
+    (async () => {
+      try {
+        // Keeps the runtime and model files outside the JavaScript bundle
+        ort.env.wasm.wasmPaths = `${import.meta.env.BASE_URL}wasm/`;
+        ort.env.wasm.numThreads = 1;
+
+        // Fetches all Paddle models and class dictionary
+        const [detectionModel, recognitionModel, dictionaryText] =
+          await loadPaddleOcr();
+
+        const dictionary = parseRecognitionDictionary(dictionaryText);
+        if (
+          dictionary.length !== ppOcrV5ClassCount ||
+          dictionary[0] !== '\u3000' ||
+          dictionary[1] !== ''
+        ) {
+          throw new Error('The bundled PP-OCRv5 dictionary is not compatible.');
+        }
+
+        // For some reason, the dictionary entries for an empty string and
+        // ideographic space (U+3000) are switched. Without the fix, the
+        // OCR output is nonsense
+        dictionary[0] = '';
+        dictionary[1] = '\u3000';
+
+        service = await PaddleOcrService.createInstance({
+          ort: paddleOcrOrt,
+          modelPreset: 'PP-OCRv5_mobile',
+          detection: { modelBuffer: detectionModel },
+          recognition: {
+            modelBuffer: recognitionModel,
+            charactersDictionary: dictionary,
+          },
+        });
+
+        if (isMounted) setOcrService(service);
+        else await service.destroy();
+      } catch (error) {
+        if (isMounted) console.error('Failed to initialize PaddleOCR.', error);
+      } finally {
+        if (isMounted) setOcrInProgress(false);
+      }
+    })();
 
     return () => {
-      worker?.terminate();
+      // Cleans up all resources used by Paddle
+      isMounted = false;
+      service
+        ?.destroy()
+        .catch((error) =>
+          console.error('Failed to release PaddleOCR resources.', error)
+        );
     };
   }, []);
 
@@ -102,7 +124,7 @@ const App = (): ReactNode => {
 
     // Attempts to directly search the term; some slang terms may not be
     // recognized by the segmenter
-    if (term in charMappings) {
+    if (term in cedictCharToIndex) {
       setDefinitions(getDictEntries(term));
       return;
     }
@@ -112,13 +134,13 @@ const App = (): ReactNode => {
     // characters that are in the dictionary
     const segments = Array.from(segmenterZh.segment(term)).reduce(
       (acc, { segment }) => {
-        if (segment in charMappings) {
-          return [...acc, segment];
-        }
+        // The segment is in the dictionary; keep as is
+        if (segment in cedictCharToIndex) return [...acc, segment];
 
+        // The segment does not exist; split into individual characters that do exist
         return [
           ...acc,
-          ...segment.split('').filter((char) => char in charMappings),
+          ...segment.split('').filter((char) => char in cedictCharToIndex),
         ];
       },
       [] as string[]
@@ -146,91 +168,55 @@ const App = (): ReactNode => {
   };
 
   /**
-   * Upscales the image blob and converts it to base64 encoding. If the image is
-   * already larger than `(maxWidth, maxHeight)`, the image is unaffected.
-   * Upscaling the image will not distort the image; the image will fit within
-   * `(maxWidth, maxHeight)` similar to "object-fit: contain", leaving empty
-   * space if necessary
-   *
-   * @param blob Image blob to resize
-   * @param maxWidth The width of container the image will be resized to fit
-   * @param maxHeight The height of container the image will be resized to fit
-   * @returns Base64 encoding of the resized image
-   */
-  const upscaleImage = async (
-    blob: Blob,
-    minWidth = 800,
-    minHeight = 800
-  ): Promise<string> => {
-    // Initializes fileReader, image, and canvas
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const fileReader = new FileReader();
-      fileReader.onload = () => resolve(fileReader.result as string);
-      fileReader.onerror = () => reject(fileReader.error);
-      fileReader.readAsDataURL(blob);
-    });
-
-    const image = new Image();
-    image.src = dataUrl;
-
-    await new Promise<void>((resolve, reject) => {
-      image.onload = () => resolve();
-      image.onerror = () => reject(new Error('Failed to load image.'));
-    });
-
-    const canvas = document.createElement('canvas');
-    const context = canvas.getContext('2d');
-    if (!context) {
-      throw new Error('Unable to create canvas context.');
-    }
-
-    // Ratio to increase the width / height to fit the canvas without warping
-    // Images too large will not be scaled down
-    const scale = Math.min(minWidth / image.width, minHeight / image.height, 1);
-
-    // Canvas width / height
-    const width = Math.max(1, Math.round(image.width * scale));
-    const height = Math.max(1, Math.round(image.height * scale));
-
-    canvas.width = width;
-    canvas.height = height;
-    context.drawImage(image, 0, 0, width, height);
-
-    return canvas.toDataURL('image/png');
-  };
-
-  /**
    * Handles pasting from the clipboard. If text is found, it is used as the
-   * search term. If an image is found, it is processed using Tesseract to
-   * extract text before being used as the search term.
+   * search term. If an image is found, PaddleOCR extracts the text before it is
+   * used as the search term.
    */
   const handleClipboardPaste = async () => {
-    const clipboard = (await navigator.clipboard.read())[0];
-    // Retrieve image from clipboard
-    if (clipboard.types.includes('image/png')) {
-      const image64 = (await clipboard
-        .getType('image/png')
-        .then(upscaleImage)) as string;
+    setOcrInProgress(true);
 
-      // Recognize text from image using Tesseract OCR and search for it
-      worker?.recognize(image64).then(({ data: { text } }) => {
-        text && setSearchTerm(text.replaceAll(/\s/g, ''));
-        setWorkerInProgress(false);
-      });
-    }
-    // Retrieve text from clipboard
-    else if (clipboard.types.includes('text/plain')) {
-      clipboard
-        .getType('text/plain')
-        .then((textBlob) => textBlob.text())
-        .then((text) => text && setSearchTerm(searchTerm + text));
+    try {
+      const [clipboard] = await navigator.clipboard.read();
+      if (!clipboard) return; // The clipboard is empty; ignore
+
+      // Prefer image OCR when the clipboard contains both an image and text.
+      const imageType = clipboard.types.find((type) =>
+        type.startsWith('image/')
+      );
+
+      // Retrieves image from clipboard
+      if (imageType) {
+        if (!ocrService) throw new Error('PaddleOCR is not ready yet.');
+
+        // Recognize text from image using Paddle OCR
+        const imageBlob = await clipboard.getType(imageType);
+        const imageInput = await imageToPaddleInput(imageBlob);
+        const recognition = await ocrService.recognize(imageInput);
+        const text = ocrService
+          .processRecognition(recognition)
+          .text.replaceAll(/\s/g, '');
+
+        if (text) setSearchTerm((currSearchTerm) => currSearchTerm + text);
+      }
+
+      // Retrieves text from clipboard if it is just copied text
+      else if (clipboard.types.includes('text/plain')) {
+        const text = await clipboard
+          .getType('text/plain')
+          .then((blob) => blob.text());
+        if (text) setSearchTerm((currSearchTerm) => currSearchTerm + text);
+      }
+    } catch (error) {
+      console.error('Failed to read or process clipboard contents.', error);
+    } finally {
+      setOcrInProgress(false);
     }
   };
 
   return (
     <div
       className="m-auto min-w-xs max-w-3xl min-h-screen px-4 md:px-8
-        flex flex-col text-zinc-100 animate-appear"
+        flex flex-col animate-appear"
     >
       <h1
         className="sticky top-0 py-4
@@ -275,15 +261,15 @@ const App = (): ReactNode => {
               autoFocus
               id="character-input"
               className="button w-full xs:rounded-r-none text-ellipsis cursor-text
-                placeholder:text-zinc-300 placeholder:italic"
+                placeholder:text-zinc-400 placeholder:italic"
               type="text"
               value={searchTerm}
               placeholder="Enter a Chinese character or phrase"
               autoComplete="off"
               onChange={(e) => setSearchTerm(e.target.value)}
               onKeyDown={(e) => handleEnterKey(e)}
-              onPaste={() => {
-                setWorkerInProgress(true);
+              onPaste={(e) => {
+                e.preventDefault();
                 handleClipboardPaste();
               }}
             />
@@ -299,16 +285,13 @@ const App = (): ReactNode => {
               className="button
                 enabled:cursor-pointer transition-colors duration-300
                 disabled:cursor-progress disabled:text-zinc-400
-                hover:bg-rose-600 active:bg-rose-600"
+                enabled:hover:bg-rose-600 enabled:active:bg-rose-600"
               type="button"
               data-interestfor="clipboard-tooltip"
-              disabled={worker === null || workerInProgress}
-              onClick={() => {
-                setWorkerInProgress(true);
-                handleClipboardPaste().then(() => setWorkerInProgress(false));
-              }}
+              disabled={ocrService === null || ocrInProgress}
+              onClick={handleClipboardPaste}
             >
-              {workerInProgress ? spinnerIcon : clipboardIcon}
+              {ocrInProgress ? spinnerIcon : clipboardIcon}
             </button>
             {/* Handwrite Button */}
             <button
@@ -325,7 +308,7 @@ const App = (): ReactNode => {
 
           {/* Search Button */}
           <button
-            className="button max-xs:grow flex gap-2 cursor-pointer 
+            className="button max-xs:grow flex gap-2 cursor-pointer font-medium
               transition-colors bg-rose-600 
               duration-300 hover:bg-rose-500 active:bg-rose-600"
             onClick={() => enterSearchTerm(searchTerm)}

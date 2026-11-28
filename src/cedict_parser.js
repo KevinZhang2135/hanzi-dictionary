@@ -103,4 +103,4 @@ function parseLine(line) {
   } catch (err) {
     console.error('Error writing JSON output files: ', err);
   }
-})()
+})();

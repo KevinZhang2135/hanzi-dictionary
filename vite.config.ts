@@ -16,8 +16,27 @@ export default defineConfig({
     viteStaticCopy({
       targets: [
         {
-          src: 'node_modules/tesseract.js-core/*.wasm.js',
-          dest: 'node_modules/.vite/deps',
+          src: [
+            'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs',
+            'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm',
+          ],
+          dest: 'wasm',
+          rename: { stripBase: 3 },
+        },
+        {
+          src: 'node_modules/pdfmarkdown-ppocrv5-models/detection/*.ort',
+          dest: 'models/detection',
+          rename: { stripBase: 3 },
+        },
+        {
+          src: 'node_modules/pdfmarkdown-ppocrv5-models/recognition/*',
+          dest: 'models/recognition',
+          rename: { stripBase: 3 },
+        },
+        {
+          src: 'node_modules/pdfmarkdown-ppocrv5-models/LICENSE',
+          dest: 'models',
+          rename: { stripBase: 2 },
         },
       ],
     }),

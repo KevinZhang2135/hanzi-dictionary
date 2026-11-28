@@ -33,7 +33,7 @@
 
   scrollbar-width: thin;
 
-  @apply bg-neutral-900;
+  @apply bg-neutral-900 text-zinc-200;
 }
 
 h1 {
@@ -42,7 +42,7 @@ h1 {
 
 p,
 span {
-  @apply text-zinc-300 text-sm md:text-base;
+  @apply text-sm md:text-base;
 }
 
 @layer components {
