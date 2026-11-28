@@ -1,28 +1,31 @@
 import { PaddleImageInput } from '@utils/types';
 
-import { type OrtModule } from 'paddleocr';
+import { getModelPreset, type OrtModule } from 'paddleocr';
 import * as ort from 'onnxruntime-web/wasm';
 
 // Model assets are copied from the npm model package at build time, so OCR does
 // not need to fetch them from the internet.
 const paddleOcrModelUrl = `${import.meta.env.BASE_URL}models/`;
-const ppOcrV5ClassCount = 18385;
+const ppOcrV5ClassCount =
+  getModelPreset('PP-OCRv5_mobile').dictionary.recognitionOutputClasses;
 
 /**
- * PP-OCRv5 mobile stores its CTC blank at class 1, while the PaddleOCR runtime
- * expects the blank at class 0. Recognition output is laid out as
- * [batch, timestep, class], so swap channels 0 and 1 at every timestep to align
- * the model output with the runtime's decoder. This is a fixed channel remap,
- * not a sort; all other class scores and their order remain unchanged.
- * The App initialization effect also swaps dictionary entries 0 and 1
- * (ideographic space and blank); swapping the output channels keeps each score
- * aligned with its dictionary entry under the runtime's blank-at-zero
- * convention.
+ * Corrects for class mismatches between the PP-OCRv5 mobile dictionary and
+ * PaddleOCR runtime.
+ *
+ * PP-OCRv5 mobile dictionary stores the fullwidth space as class 0 and its
+ * connectionist temporal classification (CTC) blank as class 1. Conversely, the
+ * PaddleOCR runtime treats the blank as class 0 and fullwidth space as class 1.
+ *
+ * The imported dictionary is mismatched and thus swapped. However, after
+ * passing through the dictionary, the swap must be undone again for each vector
+ * in the output so that the decoder can parse it.
+ *
+ * @params output The output vector from Paddle runtime with the mismatch
+ * @returns A corrected vector
  */
-const normalizePaddleV5Output = (output: ort.Tensor): ort.Tensor => {
+const shiftPaddleV5Output = (output: ort.Tensor): ort.Tensor => {
   const [batchSize, sequenceLength, classCount] = output.dims;
-
-  // Only remaps the PP-OCRv5 mobile output shape
   if (
     batchSize !== 1 ||
     sequenceLength === undefined ||
@@ -34,25 +37,18 @@ const normalizePaddleV5Output = (output: ort.Tensor): ort.Tensor => {
   if (!(output.data instanceof Float32Array))
     throw new Error('PP-OCRv5 expected float32 recognition output.');
 
-  // Avoid mutating the tensor returned by ONNX Runtime.
   const data = output.data.slice();
-  for (let timestep = 0; timestep < sequenceLength; timestep += 1) {
-    // Each timestep contains classCount consecutive scores; channels 0 and 1
-    // are therefore at offset and offset + 1 in the flattened tensor data.
-    const offset = timestep * classCount;
-    const firstClass = data[offset];
-    const secondClass = data[offset + 1];
+  // `output.data` is a flattened matrix of output vectors
 
-    // A missing value means the tensor data does not match its declared shape.
-    if (firstClass === undefined || secondClass === undefined)
-      throw new Error('PP-OCRv5 returned an incomplete recognition output.');
+  // Accounts for the blank/full-width character mismatch for each vector
+  for (let i = 0; i < sequenceLength; i += 1) {
+    // Position of each vector in the flattened matrix
+    const offset = i * classCount;
 
-    // Swaps the blank and first character channels for this timestep only.
-    data[offset] = secondClass;
-    data[offset + 1] = firstClass;
+    // Has to swaps classes again to undo the mismatched dictionary
+    [data[offset], data[offset + 1]] = [data[offset + 1], data[offset]];
   }
 
-  // Preserve the original tensor dimensions while wrapping the remapped copy.
   return new ort.Tensor('float32', data, output.dims);
 };
 
@@ -89,7 +85,7 @@ const paddleOcrOrt: OrtModule = {
           return Object.fromEntries(
             Object.entries(outputs).map(([name, output]) => [
               name,
-              normalizePaddleV5Output(output),
+              shiftPaddleV5Output(output),
             ])
           );
         },
@@ -133,12 +129,13 @@ const imageToPaddleInput = async (
     canvas.width = width;
     canvas.height = height;
 
-    // Draws image on canvas and extracts
+    // Draws image on canvas and extracts rgba data
     const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) throw new Error('Unable to create canvas context.');
 
     context.drawImage(image, 0, 0, width, height);
     const pixels = context.getImageData(0, 0, width, height);
+    // `pixels.data` is a flattened matrix of rgba tuples
 
     return {
       width,

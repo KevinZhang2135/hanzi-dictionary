@@ -74,11 +74,11 @@ const App = (): ReactNode => {
           throw new Error('The bundled PP-OCRv5 dictionary is not compatible.');
         }
 
-        // For some reason, the dictionary entries for an empty string and
-        // ideographic space (U+3000) are switched. Without the fix, the
-        // OCR output is nonsense
+        // The dictionary for PP-OCRv5 mobile dictionary and PaddleOCR runtime
+        // have swapped character entries for classes 0 and 1.
+        // Swaps the dictionary entries to match the runtime classes
         dictionary[0] = '';
-        dictionary[1] = '\u3000';
+        dictionary[1] = '\u3000'; // Full-width space
 
         service = await PaddleOcrService.createInstance({
           ort: paddleOcrOrt,
