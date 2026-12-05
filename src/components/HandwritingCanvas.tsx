@@ -38,9 +38,9 @@ const HandwritingCanvas = () => {
 
     // Tracks the pen position even when it exits the canvas;
     // needed for detecting the exit and releasing the pen
-    canvas.setPointerCapture(e.pointerId); 
+    canvas.setPointerCapture(e.pointerId);
     isPenDown.current = true;
-    
+
     // Begins drawing
     const context = canvas.getContext('2d');
     if (!context) return;
@@ -49,7 +49,7 @@ const HandwritingCanvas = () => {
   };
 
   /**
-   * Draws strokes on the canvas if the pen is down. 
+   * Draws strokes on the canvas if the pen is down.
    * Automatically releases the if the pen exits the canvas
    * @param e Click input event
    */
@@ -86,10 +86,10 @@ const HandwritingCanvas = () => {
   };
 
   return (
-    <div>
+    <div className="w-50 p-2 bg-zinc-800 rounded-lg backdrop-blur-xs flex flex-col gap-2">
       <canvas
-        className="bg-zinc-950/50 rounded-lg backdrop-blur-xs 
-          text-blue-500 cursor-crosshair"
+        className=" bg-zinc-950/50 rounded-lg backdrop-blur-xs 
+          cursor-crosshair"
         ref={canvasRef}
         width={CANVAS_SIZE.WIDTH}
         height={CANVAS_SIZE.HEIGHT}
@@ -99,9 +99,25 @@ const HandwritingCanvas = () => {
         onPointerUp={onPenUp}
         onPointerCancel={onPenUp}
       />
-      <button type="button" onClick={clearCanvas}>
-        Clear
-      </button>
+
+      <div
+        className="flex justify-between gap-2
+          *:py-1.5 *:cursor-pointer *:transition-colors *:duration-300"
+      >
+        <button
+          className="button bg-zinc-950/50 
+            hover:bg-rose-500 active:bg-rose-600"
+          onClick={clearCanvas}
+        >
+          Clear
+        </button>
+        <button
+          className="button bg-rose-600 
+            duration-300 hover:bg-rose-500 active:bg-rose-600"
+        >
+          Recognize
+        </button>
+      </div>
     </div>
   );
 };

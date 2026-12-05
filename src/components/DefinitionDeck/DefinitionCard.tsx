@@ -10,7 +10,7 @@ const DefinitionCard = (props: { definition: TermDefinition }): ReactNode => {
         *:my-1 *:first:mt-0 *:last:mb-0"
     >
       <h2 className="text-xl md:text-2xl">
-        {definition.simplified} ( <span className="body-text">trad:</span>{' '}
+        {definition.simplified} ( <span>trad:</span>{' '}
         {definition.traditional} )
       </h2>
 

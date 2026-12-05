@@ -1,10 +1,19 @@
 /* React and components */
 import { ReactNode, useEffect, useState } from 'react';
+import {
+  flip,
+  offset,
+  shift,
+  useClick,
+  useFloating,
+  useInteractions,
+} from '@floating-ui/react';
 
 import DefinitionDeck from '@components/DefinitionDeck';
 import SegmentSuggestions from '@components/SegmentSuggestions';
 
 import Instructions from '@components/Instructions';
+import HandwritingCanvas from '@components/HandwritingCanvas';
 
 /* Icons */
 import {
@@ -37,6 +46,16 @@ import {
 const segmenterZh = new Intl.Segmenter('zh', { granularity: 'word' });
 
 const App = (): ReactNode => {
+  // Handwriting canvas toggle
+  const [isHandwritingOpen, setIsHandwritingOpen] = useState(false);
+  const { refs, floatingStyles, context } = useFloating({
+    open: isHandwritingOpen,
+    onOpenChange: setIsHandwritingOpen,
+    middleware: [offset(8), flip(), shift({ padding: 12 })],
+  });
+  const click = useClick(context);
+  const { getReferenceProps, getFloatingProps } = useInteractions([click]);
+
   // The text within the main search bar
   const [searchTerm, setSearchTerm] = useState<string>('');
 
@@ -50,11 +69,11 @@ const App = (): ReactNode => {
   const [ocrInProgress, setOcrInProgress] = useState<boolean>(true);
   const [ocrService, setOcrService] = useState<PaddleOcrService | null>(null);
 
+  // Initializes Paddle
   useEffect(() => {
     let isMounted = true;
     let service: PaddleOcrService | null = null;
 
-    // Initializes Paddle
     (async () => {
       try {
         // Keeps the runtime and model files outside the JavaScript bundle
@@ -121,6 +140,7 @@ const App = (): ReactNode => {
     term = term.replaceAll(/\s/g, ''); // Remove all whitespace
     if (!term) return; // Empty search term
     setSearchTerm(''); // Clears text in the main search bar
+    setIsHandwritingOpen(false);
 
     // Attempts to directly search the term; some slang terms may not be
     // recognized by the segmenter
@@ -228,7 +248,6 @@ const App = (): ReactNode => {
 
       {/* Instructions; disappears upon searching */}
       {definitions.length === 0 && <Instructions />}
-      {/* <HandwritingCanvas /> */}
       {/* Search History and Definitions */}
       {definitions.length > 0 && <DefinitionDeck definitions={definitions} />}
 
@@ -248,7 +267,7 @@ const App = (): ReactNode => {
           />
         )}
 
-        <div className="flex flex-wrap gap-2 body-text">
+        <div className="flex flex-wrap gap-2">
           {/* Search Input */}
           <form
             id="search-input"
@@ -285,7 +304,7 @@ const App = (): ReactNode => {
               className="button
                 enabled:cursor-pointer transition-colors duration-300
                 disabled:cursor-progress disabled:text-zinc-400
-                enabled:hover:bg-rose-600 enabled:active:bg-rose-600"
+                enabled:hover:bg-rose-500 enabled:active:bg-rose-600"
               type="button"
               data-interestfor="clipboard-tooltip"
               disabled={ocrService === null || ocrInProgress}
@@ -295,15 +314,30 @@ const App = (): ReactNode => {
             </button>
             {/* Handwrite Button */}
             <button
-              className="button
+              className={cn(
+                `button
                 enabled:cursor-pointer transition-colors duration-300
                 disabled:cursor-progress disabled:text-zinc-400
-                hover:bg-rose-600 active:bg-rose-600"
+                hover:bg-rose-500 active:bg-rose-600`,
+                isHandwritingOpen && 'bg-rose-600'
+              )}
               type="button"
               data-interestfor="clipboard-tooltip"
+              ref={refs.setReference}
+              {...getReferenceProps()}
             >
               {handwriteIcon}
             </button>
+
+            {isHandwritingOpen && (
+              <div
+                ref={refs.setFloating}
+                style={floatingStyles}
+                {...getFloatingProps()}
+              >
+                <HandwritingCanvas />
+              </div>
+            )}
           </div>
 
           {/* Search Button */}

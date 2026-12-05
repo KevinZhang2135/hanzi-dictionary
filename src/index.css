@@ -49,8 +49,4 @@ span {
   .button {
     @apply p-3 flex items-center rounded-lg;
   }
-
-  .body-text {
-    @apply text-sm md:text-base;
-  }
 }
