@@ -1,11 +1,28 @@
 import fs from 'fs';
 import readline from 'readline';
-import { convert } from 'pinyin-pro';
+import { convert, convert as convertPinyin } from 'pinyin-pro';
 
 // Assumes the parser is run from the root directory
 const INPUT_CEDICT_PATH = 'src/cedict_ts.u8';
 const OUTPUT_MAPPINGS_PATH = 'public/char-mappings.json';
 const OUTPUT_DICTIONARY_PATH = 'public/cedict-ts.json';
+
+/**
+ * Converts tone numbers (e.g., "pin1 yin1") to diacritics (e.g., "pīn yīn").
+ *
+ * @param {string} str Any string
+ * @returns {string} String with pinyin numbers replaced with diacritics
+ */
+const toDiacritic = (str) => {
+  str = str
+    .replaceAll(/u:/g, '\u00fc') // Converts "u:" to “v”
+    .replaceAll(/([a-zA-Z\u00fc]+)5/g, '$1') // Tone number for fifth tone is stripped
+    .replaceAll(/([a-zA-Z\u00fc]+\d(?=[a-zA-Z\u00fc]+\d)?)/g, (match, p1) =>
+      convertPinyin(p1).toLowerCase()
+    );
+
+  return str;
+};
 
 /**
  * Converts a line from the CEDICT into a dictionary along its delimiters.
@@ -16,28 +33,18 @@ const OUTPUT_DICTIONARY_PATH = 'public/cedict-ts.json';
  * @returns {object} An JSON object containing each word with their corresponding
  * definitions
  */
-function parseLine(line) {
+const parseLine = (line) => {
   const match = line.match(/^(\S+) (\S+) \[([^\]]+)\] \/(.+)\/$/);
   if (!match) {
     throw Error(`Encountered unexpected line in CEDICT file: \n\t${line}`);
   }
 
   const [_, traditional, simplified, rawPinyin, rawGlossary] = match;
-  const glossary = rawGlossary.split('/');
+  const pinyin = toDiacritic(rawPinyin);
+  const glossary = toDiacritic(rawGlossary).split('/');
 
-  // CEDICT uses "u:" instead of "v" for ü
-  let pinyin = rawPinyin.replace(/u:/g, 'v').toLowerCase();
-
-  // Converts tone numbers (e.g., "pin1 yin1") to diacritics (e.g., "pīn yīn")
-  pinyin = convert(pinyin);
-
-  return {
-    traditional,
-    simplified,
-    pinyin,
-    glossary,
-  };
-}
+  return { traditional, simplified, pinyin, glossary };
+};
 
 (async () => {
   const charMapping = {};
@@ -87,11 +94,7 @@ function parseLine(line) {
 
   // Output character mappings and dictionary as JSON files
   try {
-    fs.writeFileSync(
-      OUTPUT_MAPPINGS_PATH,
-      JSON.stringify(charMapping),
-      'utf8'
-    );
+    fs.writeFileSync(OUTPUT_MAPPINGS_PATH, JSON.stringify(charMapping), 'utf8');
 
     fs.writeFileSync(
       OUTPUT_DICTIONARY_PATH,
