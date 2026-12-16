@@ -89,13 +89,13 @@ function parseLine(line) {
   try {
     fs.writeFileSync(
       OUTPUT_MAPPINGS_PATH,
-      JSON.stringify(charMapping, null),
+      JSON.stringify(charMapping),
       'utf8'
     );
 
     fs.writeFileSync(
       OUTPUT_DICTIONARY_PATH,
-      JSON.stringify(dictEntries, null),
+      JSON.stringify(dictEntries),
       'utf8'
     );
 

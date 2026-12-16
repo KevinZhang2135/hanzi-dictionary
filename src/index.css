@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@100..900&family=Noto+Sans+TC:wght@100..900&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap');
 @import 'tailwindcss';
 
 @theme {
@@ -22,8 +21,7 @@
 }
 
 :root {
-  font-family: 'Noto Sans' sans-serif;
-
+  font-family: var(--font-sans);
   color-scheme: dark;
 
   font-synthesis: none;
@@ -41,12 +39,11 @@ h1 {
 }
 
 p,
-span {
+span,
+input {
   @apply text-sm md:text-base;
 }
 
-@layer components {
-  .button {
-    @apply p-3 flex items-center rounded-lg;
-  }
+.button {
+  @apply p-3 flex items-center rounded-lg;
 }

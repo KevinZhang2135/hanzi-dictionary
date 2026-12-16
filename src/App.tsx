@@ -214,7 +214,7 @@ const App = (): ReactNode => {
         const recognition = await ocrService.recognize(imageInput);
         const text = ocrService
           .processRecognition(recognition)
-          .text.replaceAll(/\s/g, '');
+          .text.replaceAll(/\u3000/g, '');
 
         if (text) setSearchTerm((currSearchTerm) => currSearchTerm + text);
       }
@@ -342,7 +342,8 @@ const App = (): ReactNode => {
 
           {/* Search Button */}
           <button
-            className="button max-xs:grow flex gap-2 cursor-pointer font-medium
+            className="button max-xs:grow flex gap-2 cursor-pointer 
+              font-medium text-sm md:text-base
               transition-colors bg-rose-600 
               duration-300 hover:bg-rose-500 active:bg-rose-600"
             onClick={() => enterSearchTerm(searchTerm)}
