@@ -6,7 +6,7 @@ const DefinitionCard = (props: { definition: TermDefinition }): ReactNode => {
   const { definition } = props;
   return (
     <div
-      className="p-3 block bg-zinc-800 rounded-lg   
+      className="p-3 block bg-theme-800 rounded-lg   
         *:my-1 *:first:mt-0 *:last:mb-0"
     >
       <h2 className="text-xl md:text-2xl">

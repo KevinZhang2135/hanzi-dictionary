@@ -240,7 +240,7 @@ const App = (): ReactNode => {
     >
       <h1
         className="sticky top-0 py-4
-          bg-linear-to-b from-30% from-neutral-900 to-transparent 
+          bg-linear-to-b from-30% from-theme-900 to-transparent 
           backdrop-blur-xs"
       >
         Chinese English Dictionary
@@ -254,7 +254,7 @@ const App = (): ReactNode => {
       {/* Input Bar */}
       <div
         className={cn(
-          'py-4 bg-linear-to-t from-30% from-neutral-900 to-transparent',
+          'py-4 bg-linear-to-t from-30% from-theme-900 to-transparent',
           definitions.length > 0 && 'sticky bottom-0'
         )}
       >
@@ -272,7 +272,7 @@ const App = (): ReactNode => {
           <form
             id="search-input"
             className="grow max-xs:w-full flex
-              bg-zinc-950/50 rounded-lg xs:rounded-r-none backdrop-blur-xs"
+              bg-theme-950/50 rounded-lg xs:rounded-r-none backdrop-blur-xs"
             onSubmit={(e) => e.preventDefault()}
           >
             {/* Search Input Field */}
@@ -280,7 +280,7 @@ const App = (): ReactNode => {
               autoFocus
               id="character-input"
               className="button w-full xs:rounded-r-none text-ellipsis cursor-text
-                placeholder:text-zinc-400 placeholder:italic"
+                placeholder:text-theme-400 placeholder:italic"
               type="text"
               value={searchTerm}
               placeholder="Enter a Chinese character or phrase"
@@ -296,14 +296,14 @@ const App = (): ReactNode => {
 
           {/* Other input options group */}
           <div
-            className="xs:-ml-2 flex bg-zinc-950/50 
+            className="xs:-ml-2 flex bg-theme-950/50 
               rounded-lg xs:rounded-l-none backdrop-blur-xs "
           >
             {/* Clipboard Paste Button */}
             <button
               className="button
                 enabled:cursor-pointer transition-colors duration-300
-                disabled:cursor-progress disabled:text-zinc-400
+                disabled:cursor-progress disabled:text-theme-400
                 enabled:hover:bg-rose-500 enabled:active:bg-rose-600"
               type="button"
               data-interestfor="clipboard-tooltip"
@@ -317,7 +317,7 @@ const App = (): ReactNode => {
               className={cn(
                 `button
                 enabled:cursor-pointer transition-colors duration-300
-                disabled:cursor-progress disabled:text-zinc-400
+                disabled:cursor-progress disabled:text-theme-400
                 hover:bg-rose-500 active:bg-rose-600`,
                 isHandwritingOpen && 'bg-rose-600'
               )}

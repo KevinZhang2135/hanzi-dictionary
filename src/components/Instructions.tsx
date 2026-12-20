@@ -10,7 +10,7 @@ const Instructions = ({ className }: { className?: ClassValue }): ReactNode => {
     <div
       className={cn(
         `flex flex-col gap-2 text-pretty
-        *:gap-3 *:bg-zinc-800`,
+        *:gap-3 *:bg-theme-800`,
         className
       )}
     >

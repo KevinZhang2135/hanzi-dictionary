@@ -1,10 +1,23 @@
-import { useRef, type PointerEvent } from 'react';
-import colors from 'tailwindcss/colors';
+import { useEffect, useRef, type PointerEvent } from 'react';
+
+const canvasPenColor = getComputedStyle(
+  document.documentElement
+).getPropertyValue('--color-theme-900');
 
 const HandwritingCanvas = () => {
   const CANVAS_SIZE = { WIDTH: 256, HEIGHT: 256 };
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isPenDown = useRef(false);
+
+  useEffect(() => {
+    const canvas = canvasRef?.current;
+    if (!canvas) return;
+
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    context.save();
+
+  }, [canvasRef])
 
   const getPoint = (e: PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -71,7 +84,7 @@ const HandwritingCanvas = () => {
 
     // Continues drawing
     context.lineWidth = 4;
-    context.strokeStyle = colors.zinc[300];
+    context.strokeStyle = canvasPenColor;
     context.lineTo(point.x, point.y);
     context.stroke();
   };
@@ -86,9 +99,14 @@ const HandwritingCanvas = () => {
   };
 
   return (
-    <div className="w-50 p-2 bg-zinc-800 rounded-lg backdrop-blur-xs flex flex-col gap-2">
+    <div
+      className="w-50 p-2 flex flex-col gap-2 
+        bg-theme-200 rounded-lg
+        
+         "
+    >
       <canvas
-        className=" bg-zinc-950/50 rounded-lg backdrop-blur-xs 
+        className="bg-theme-200 rounded-lg backdrop-blur-xs 
           cursor-crosshair"
         ref={canvasRef}
         width={CANVAS_SIZE.WIDTH}
@@ -99,24 +117,16 @@ const HandwritingCanvas = () => {
         onPointerUp={onPenUp}
         onPointerCancel={onPenUp}
       />
-
       <div
         className="flex justify-between gap-2
-          *:py-1.5 *:cursor-pointer *:transition-colors *:duration-300"
+          *:button *:py-1.5 *:cursor-pointer 
+          *:transition-colors *:duration-300 
+          *:hover:bg-rose-500 *:active:bg-rose-600"
       >
-        <button
-          className="button bg-zinc-950/50 
-            hover:bg-rose-500 active:bg-rose-600"
-          onClick={clearCanvas}
-        >
+        <button className="bg-theme-950/50" onClick={clearCanvas}>
           Clear
         </button>
-        <button
-          className="button bg-rose-600 
-            duration-300 hover:bg-rose-500 active:bg-rose-600"
-        >
-          Recognize
-        </button>
+        <button className="bg-rose-600">Recognize</button>
       </div>
     </div>
   );

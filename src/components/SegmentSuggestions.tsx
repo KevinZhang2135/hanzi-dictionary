@@ -22,7 +22,7 @@ const SegmentSuggestions = (props: {
         return (
           <button
             key={`segment-suggestion-${segment}-${index}`}
-            className="px-2 py-0.5 bg-zinc-950/50 rounded-md backdrop-blur-xs
+            className="px-2 py-0.5 bg-theme-950/50 rounded-md backdrop-blur-xs
               animate-appear transition delay-100 duration-300
               hover:bg-rose-500 active:bg-rose-600"
             onClick={() => enterSearchTerm(segment)}
