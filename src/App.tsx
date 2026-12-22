@@ -1,5 +1,5 @@
 /* React and components */
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
   flip,
   offset,
@@ -29,7 +29,11 @@ const searchIcon = <MagnifyingGlassIcon className="size-6 stroke-2" />;
 const spinnerIcon = <Spinner className="size-6 stroke-2" />;
 
 /* Misc utility */
-import { TermDefinition } from '@utils/types';
+import {
+  HandwritingCanvasHandle,
+  PaddleImageInput,
+  TermDefinition,
+} from '@utils/types';
 import { cn, cedictCharToIndex, getDictEntries } from '@utils/utils.ts';
 
 import { PaddleOcrService, parseRecognitionDictionary } from 'paddleocr';
@@ -48,11 +52,16 @@ const segmenterZh = new Intl.Segmenter('zh', { granularity: 'word' });
 const App = (): ReactNode => {
   // Handwriting canvas toggle
   const [isHandwritingOpen, setIsHandwritingOpen] = useState(false);
-  const { refs, floatingStyles, context } = useFloating({
+  const {
+    refs: handwritingRefs,
+    floatingStyles,
+    context,
+  } = useFloating({
     open: isHandwritingOpen,
     onOpenChange: setIsHandwritingOpen,
-    middleware: [offset(8), flip(), shift({ padding: 12 })],
+    middleware: [offset(8), flip(), shift({ padding: 16 })],
   });
+
   const click = useClick(context);
   const { getReferenceProps, getFloatingProps } = useInteractions([click]);
 
@@ -188,6 +197,22 @@ const App = (): ReactNode => {
   };
 
   /**
+   * Uses PaddleOcr to extract text from an image and appends it to the
+   * searchbar input
+   * @param imageInput The image to run OCR on
+   */
+  const recognizeImage = async (imageInput: PaddleImageInput) => {
+    if (!ocrService) throw new Error('PaddleOCR is not ready yet.');
+
+    const recognition = await ocrService.recognize(imageInput);
+    const text = ocrService
+      .processRecognition(recognition)
+      .text.replaceAll(/\u3000/g, '');
+
+    if (text) setSearchTerm((currSearchTerm) => currSearchTerm + text);
+  };
+
+  /**
    * Handles pasting from the clipboard. If text is found, it is used as the
    * search term. If an image is found, PaddleOCR extracts the text before it is
    * used as the search term.
@@ -211,12 +236,8 @@ const App = (): ReactNode => {
         // Recognize text from image using Paddle OCR
         const imageBlob = await clipboard.getType(imageType);
         const imageInput = await imageToPaddleInput(imageBlob);
-        const recognition = await ocrService.recognize(imageInput);
-        const text = ocrService
-          .processRecognition(recognition)
-          .text.replaceAll(/\u3000/g, '');
 
-        if (text) setSearchTerm((currSearchTerm) => currSearchTerm + text);
+        recognizeImage(imageInput);
       }
 
       // Retrieves text from clipboard if it is just copied text
@@ -231,6 +252,22 @@ const App = (): ReactNode => {
     } finally {
       setOcrInProgress(false);
     }
+  };
+
+  const handwritingCanvasRef = useRef<HandwritingCanvasHandle>(null);
+
+  /**
+   * Extracts character from canvas drawing using PaddleOCR
+   * @returns
+   */
+  const handleDrawingRecognize = async () => {
+    if (!handwritingCanvasRef) return;
+    if (!ocrService) throw new Error('PaddleOCR is not ready yet.');
+
+    const imageInput = handwritingCanvasRef.current?.getPaddleInput();
+    if (!imageInput) return;
+
+    recognizeImage(imageInput);
   };
 
   return (
@@ -323,7 +360,7 @@ const App = (): ReactNode => {
               )}
               type="button"
               data-interestfor="clipboard-tooltip"
-              ref={refs.setReference}
+              ref={handwritingRefs.setReference}
               {...getReferenceProps()}
             >
               {handwriteIcon}
@@ -331,11 +368,14 @@ const App = (): ReactNode => {
 
             {isHandwritingOpen && (
               <div
-                ref={refs.setFloating}
+                ref={handwritingRefs.setFloating}
                 style={floatingStyles}
                 {...getFloatingProps()}
               >
-                <HandwritingCanvas />
+                <HandwritingCanvas
+                  ref={handwritingCanvasRef}
+                  handleRecognize={handleDrawingRecognize}
+                />
               </div>
             )}
           </div>

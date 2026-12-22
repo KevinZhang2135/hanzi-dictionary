@@ -11,4 +11,12 @@ interface PaddleImageInput {
   data: Uint8Array;
 }
 
-export { type TermDefinition, type PaddleImageInput };
+interface HandwritingCanvasHandle {
+  getPaddleInput: () => PaddleImageInput | null;
+}
+
+export {
+  type TermDefinition,
+  type PaddleImageInput,
+  type HandwritingCanvasHandle,
+};

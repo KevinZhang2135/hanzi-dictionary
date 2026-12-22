@@ -1,23 +1,86 @@
-import { useEffect, useRef, type PointerEvent } from 'react';
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  type PointerEvent,
+  type Ref,
+} from 'react';
+import { HandwritingCanvasHandle } from '@utils/types';
 
+interface HandwritingCanvasProps {
+  ref?: Ref<HandwritingCanvasHandle>;
+  handleRecognize: () => void;
+}
+
+const CANVAS_SIZE = { WIDTH: 128, HEIGHT: 128 };
 const canvasPenColor = getComputedStyle(
   document.documentElement
-).getPropertyValue('--color-theme-900');
+).getPropertyValue('--color-theme-200');
+const canvasGridColor = getComputedStyle(
+  document.documentElement
+).getPropertyValue('--color-theme-800');
 
-const HandwritingCanvas = () => {
-  const CANVAS_SIZE = { WIDTH: 256, HEIGHT: 256 };
+const HandwritingCanvas = (props: HandwritingCanvasProps) => {
+  const { ref, handleRecognize } = props;
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isPenDown = useRef(false);
+
+  /**
+   * Draws dotted grid lines on context
+   * @param context Canvas context to draw grid lines
+   */
+  const drawGuideLine = (context: CanvasRenderingContext2D) => {
+    // Saves stroke presets to prevent grid line settings from overwriting
+    context.save();
+    context.beginPath();
+
+    // Grid line settings
+    context.lineWidth = 2;
+    context.strokeStyle = canvasGridColor;
+    context.setLineDash([12, 8]); // Dash length, gap length
+
+    // Lines from drawn away from center for radial symmetry
+    // Horizontal line
+    context.moveTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT / 2);
+    context.lineTo(0, CANVAS_SIZE.HEIGHT / 2);
+    context.moveTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT / 2);
+    context.lineTo(CANVAS_SIZE.WIDTH, CANVAS_SIZE.HEIGHT / 2);
+
+    // Vertical line
+    context.moveTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT / 2);
+    context.lineTo(CANVAS_SIZE.WIDTH / 2, 0);
+    context.moveTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT / 2);
+    context.lineTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT);
+
+    // Diagonal lines
+    context.moveTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT / 2);
+    context.lineTo(0, 0);
+    context.moveTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT / 2);
+    context.lineTo(CANVAS_SIZE.WIDTH, CANVAS_SIZE.HEIGHT);
+
+    context.moveTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT / 2);
+    context.lineTo(CANVAS_SIZE.WIDTH, 0);
+    context.moveTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT / 2);
+    context.lineTo(0, CANVAS_SIZE.HEIGHT);
+
+    context.stroke();
+    context.restore();
+  };
 
   useEffect(() => {
     const canvas = canvasRef?.current;
     if (!canvas) return;
 
-    const context = canvas.getContext('2d');
+    const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) return;
+
+    context.lineWidth = 8;
+    context.strokeStyle = canvasPenColor;
     context.save();
 
-  }, [canvasRef])
+    drawGuideLine(context);
+  }, [canvasRef]);
 
   const getPoint = (e: PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -74,6 +137,8 @@ const HandwritingCanvas = () => {
     if (!point || !context) return;
 
     // Stops drawing after exiting canvas
+    // Prevents bug where dragging the pen outside of the canvas causes jerky
+    // writing
     if (
       point.x < 0 ||
       point.x > CANVAS_SIZE.WIDTH ||
@@ -83,8 +148,6 @@ const HandwritingCanvas = () => {
       onPenUp();
 
     // Continues drawing
-    context.lineWidth = 4;
-    context.strokeStyle = canvasPenColor;
     context.lineTo(point.x, point.y);
     context.stroke();
   };
@@ -95,18 +158,41 @@ const HandwritingCanvas = () => {
   const clearCanvas = () => {
     const canvas = canvasRef.current;
     const context = canvas?.getContext('2d');
-    if (canvas && context) context.clearRect(0, 0, canvas.width, canvas.height);
+    if (canvas && context) {
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      drawGuideLine(context);
+    }
   };
+
+  useImperativeHandle(ref, () => {
+    return {
+      getPaddleInput: () => {
+        const context = canvasRef?.current?.getContext('2d');
+        if (!context) return null;
+        context.closePath();
+
+        const pixels = context.getImageData(
+          0,
+          0,
+          CANVAS_SIZE.WIDTH,
+          CANVAS_SIZE.HEIGHT
+        );
+        return {
+          width: CANVAS_SIZE.WIDTH,
+          height: CANVAS_SIZE.HEIGHT,
+          data: Uint8Array.from(pixels.data),
+        };
+      },
+    };
+  }, []);
 
   return (
     <div
-      className="w-50 p-2 flex flex-col gap-2 
-        bg-theme-200 rounded-lg
-        
-         "
+      className="max-sm:mb-14 w-50 p-2 flex flex-col gap-2 
+        bg-theme-800 rounded-lg border-2 border-solid border-theme-700/30"
     >
       <canvas
-        className="bg-theme-200 rounded-lg backdrop-blur-xs 
+        className="bg-theme-900 rounded-lg backdrop-blur-xs 
           cursor-crosshair"
         ref={canvasRef}
         width={CANVAS_SIZE.WIDTH}
@@ -126,7 +212,9 @@ const HandwritingCanvas = () => {
         <button className="bg-theme-950/50" onClick={clearCanvas}>
           Clear
         </button>
-        <button className="bg-rose-600">Recognize</button>
+        <button className="bg-rose-600" onClick={handleRecognize}>
+          Recognize
+        </button>
       </div>
     </div>
   );
