@@ -2,6 +2,12 @@
 
 @theme {
   --breakpoint-xs: 30rem;
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+  --breakpoint-2xl: 96rem;
+
   --color-theme-50: oklch(0.9848 0.0013 106.42);
   --color-theme-100: oklch(0.9699 0.0013 106.42);
   --color-theme-200: oklch(0.9276 0.0055 95.1);

@@ -1,6 +1,8 @@
 /* React and components */
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
+  autoUpdate,
+  FloatingPortal,
   flip,
   offset,
   shift,
@@ -50,6 +52,7 @@ import {
 const segmenterZh = new Intl.Segmenter('zh', { granularity: 'word' });
 
 const App = (): ReactNode => {
+
   // Handwriting canvas toggle
   const [isHandwritingOpen, setIsHandwritingOpen] = useState(false);
   const {
@@ -59,7 +62,13 @@ const App = (): ReactNode => {
   } = useFloating({
     open: isHandwritingOpen,
     onOpenChange: setIsHandwritingOpen,
-    middleware: [offset(8), flip(), shift({ padding: 16 })],
+    middleware: [
+      offset(16),
+      flip(),
+      shift({ padding: 16 }),
+    ],
+    whileElementsMounted: autoUpdate,
+    strategy: 'fixed',
   });
 
   const click = useClick(context);
@@ -277,7 +286,7 @@ const App = (): ReactNode => {
     >
       <h1
         className="sticky top-0 py-4
-          bg-linear-to-b from-30% from-theme-900 to-transparent 
+          bg-linear-to-b from-40% from-theme-900 to-transparent 
           backdrop-blur-xs"
       >
         Chinese English Dictionary
@@ -291,7 +300,7 @@ const App = (): ReactNode => {
       {/* Input Bar */}
       <div
         className={cn(
-          'py-4 bg-linear-to-t from-30% from-theme-900 to-transparent',
+          'py-4 bg-linear-to-t from-40% from-theme-900 to-transparent',
           definitions.length > 0 && 'sticky bottom-0'
         )}
       >
@@ -333,7 +342,7 @@ const App = (): ReactNode => {
 
           {/* Other input options group */}
           <div
-            className="xs:-ml-2 flex bg-theme-950/50 
+            className="xs:-ml-2 flex bg-theme-950/50
               rounded-lg xs:rounded-l-none backdrop-blur-xs "
           >
             {/* Clipboard Paste Button */}
@@ -365,20 +374,23 @@ const App = (): ReactNode => {
             >
               {handwriteIcon}
             </button>
-
             {isHandwritingOpen && (
-              <div
-                ref={handwritingRefs.setFloating}
-                style={floatingStyles}
-                {...getFloatingProps()}
-              >
-                <HandwritingCanvas
-                  ref={handwritingCanvasRef}
-                  handleRecognize={handleDrawingRecognize}
-                />
-              </div>
+              <FloatingPortal>
+                <div
+                className="mt-2 mb-16 xs:mb-2"
+                  ref={handwritingRefs.setFloating}
+                  style={floatingStyles}
+                  {...getFloatingProps()}
+                >
+                  <HandwritingCanvas
+                    ref={handwritingCanvasRef}
+                    handleRecognize={handleDrawingRecognize}
+                  />
+                </div>
+              </FloatingPortal>
             )}
           </div>
+          
 
           {/* Search Button */}
           <button

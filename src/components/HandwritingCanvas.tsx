@@ -16,9 +16,6 @@ const CANVAS_SIZE = { WIDTH: 128, HEIGHT: 128 };
 const canvasPenColor = getComputedStyle(
   document.documentElement
 ).getPropertyValue('--color-theme-200');
-const canvasGridColor = getComputedStyle(
-  document.documentElement
-).getPropertyValue('--color-theme-800');
 
 const HandwritingCanvas = (props: HandwritingCanvasProps) => {
   const { ref, handleRecognize } = props;
@@ -26,47 +23,6 @@ const HandwritingCanvas = (props: HandwritingCanvasProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isPenDown = useRef(false);
 
-  /**
-   * Draws dotted grid lines on context
-   * @param context Canvas context to draw grid lines
-   */
-  const drawGuideLine = (context: CanvasRenderingContext2D) => {
-    // Saves stroke presets to prevent grid line settings from overwriting
-    context.save();
-    context.beginPath();
-
-    // Grid line settings
-    context.lineWidth = 2;
-    context.strokeStyle = canvasGridColor;
-    context.setLineDash([12, 8]); // Dash length, gap length
-
-    // Lines from drawn away from center for radial symmetry
-    // Horizontal line
-    context.moveTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT / 2);
-    context.lineTo(0, CANVAS_SIZE.HEIGHT / 2);
-    context.moveTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT / 2);
-    context.lineTo(CANVAS_SIZE.WIDTH, CANVAS_SIZE.HEIGHT / 2);
-
-    // Vertical line
-    context.moveTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT / 2);
-    context.lineTo(CANVAS_SIZE.WIDTH / 2, 0);
-    context.moveTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT / 2);
-    context.lineTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT);
-
-    // Diagonal lines
-    context.moveTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT / 2);
-    context.lineTo(0, 0);
-    context.moveTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT / 2);
-    context.lineTo(CANVAS_SIZE.WIDTH, CANVAS_SIZE.HEIGHT);
-
-    context.moveTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT / 2);
-    context.lineTo(CANVAS_SIZE.WIDTH, 0);
-    context.moveTo(CANVAS_SIZE.WIDTH / 2, CANVAS_SIZE.HEIGHT / 2);
-    context.lineTo(0, CANVAS_SIZE.HEIGHT);
-
-    context.stroke();
-    context.restore();
-  };
 
   useEffect(() => {
     const canvas = canvasRef?.current;
@@ -79,7 +35,6 @@ const HandwritingCanvas = (props: HandwritingCanvasProps) => {
     context.strokeStyle = canvasPenColor;
     context.save();
 
-    drawGuideLine(context);
   }, [canvasRef]);
 
   const getPoint = (e: PointerEvent<HTMLCanvasElement>) => {
@@ -160,7 +115,6 @@ const HandwritingCanvas = (props: HandwritingCanvasProps) => {
     const context = canvas?.getContext('2d');
     if (canvas && context) {
       context.clearRect(0, 0, canvas.width, canvas.height);
-      drawGuideLine(context);
     }
   };
 
@@ -188,11 +142,12 @@ const HandwritingCanvas = (props: HandwritingCanvasProps) => {
 
   return (
     <div
-      className="max-sm:mb-14 w-50 p-2 flex flex-col gap-2 
-        bg-theme-800 rounded-lg border-2 border-solid border-theme-700/30"
+      className="w-50 p-2 flex flex-col gap-2
+        bg-theme-950/50 rounded-lg backdrop-blur-sm
+        border-1 border-theme-700/50"
     >
       <canvas
-        className="bg-theme-900 rounded-lg backdrop-blur-xs 
+        className="bg-theme-900 rounded-lg
           cursor-crosshair"
         ref={canvasRef}
         width={CANVAS_SIZE.WIDTH}
@@ -204,15 +159,15 @@ const HandwritingCanvas = (props: HandwritingCanvasProps) => {
         onPointerCancel={onPenUp}
       />
       <div
-        className="flex justify-between gap-2
+        className="flex gap-2
           *:button *:py-1.5 *:cursor-pointer 
           *:transition-colors *:duration-300 
           *:hover:bg-rose-500 *:active:bg-rose-600"
       >
-        <button className="bg-theme-950/50" onClick={clearCanvas}>
+        <button onClick={clearCanvas}>
           Clear
         </button>
-        <button className="bg-rose-600" onClick={handleRecognize}>
+        <button className="bg-rose-600 flex-1" onClick={handleRecognize}>
           Recognize
         </button>
       </div>
