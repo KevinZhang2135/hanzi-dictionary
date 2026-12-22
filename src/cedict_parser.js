@@ -18,7 +18,7 @@ const toDiacritic = (str) => {
     .replaceAll(/u:/g, '\u00fc') // Converts "u:" to “v”
     .replaceAll(/([a-zA-Z\u00fc]+)5/g, '$1') // Tone number for fifth tone is stripped
     .replaceAll(/([a-zA-Z\u00fc]+\d(?=[a-zA-Z\u00fc]+\d)?)/g, (match, p1) =>
-      convertPinyin(p1).toLowerCase()
+      convertPinyin(p1.toLowerCase())
     );
 
   return str;

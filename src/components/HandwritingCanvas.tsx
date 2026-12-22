@@ -37,7 +37,8 @@ const HandwritingCanvas = (props: HandwritingCanvasProps) => {
     const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) return;
 
-    context.lineWidth = 8;
+    // Pen stroke settings
+    context.lineWidth = 4;
     context.strokeStyle = canvasPenColor;
     context.save();
 
