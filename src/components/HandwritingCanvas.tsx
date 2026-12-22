@@ -1,3 +1,4 @@
+/* React and components */
 import {
   useEffect,
   useImperativeHandle,
@@ -5,11 +6,17 @@ import {
   type PointerEvent,
   type Ref,
 } from 'react';
+import type { ClassValue } from 'clsx';
+
 import { HandwritingCanvasHandle } from '@utils/types';
+
+/* Misc utility */
+import { cn } from '@utils/utils.ts';
 
 interface HandwritingCanvasProps {
   ref?: Ref<HandwritingCanvasHandle>;
   handleRecognize: () => void;
+  className?: ClassValue
 }
 
 const CANVAS_SIZE = { WIDTH: 128, HEIGHT: 128 };
@@ -18,7 +25,7 @@ const canvasPenColor = getComputedStyle(
 ).getPropertyValue('--color-theme-200');
 
 const HandwritingCanvas = (props: HandwritingCanvasProps) => {
-  const { ref, handleRecognize } = props;
+  const { ref, handleRecognize, className } = props;
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isPenDown = useRef(false);
@@ -141,9 +148,12 @@ const HandwritingCanvas = (props: HandwritingCanvasProps) => {
 
   return (
     <div
-      className="w-50 p-2 flex flex-col gap-2
-        bg-theme-950/50 rounded-lg backdrop-blur-sm
-        border-1 border-theme-700/50"
+      className={cn(
+        "w-50 p-2 flex flex-col gap-2",
+        "bg-theme-950/50 rounded-lg backdrop-blur-sm",
+        "border-1 border-theme-700/50", 
+        className
+      )}
     >
       <canvas
         className="bg-theme-900 rounded-lg

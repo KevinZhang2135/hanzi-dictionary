@@ -52,9 +52,20 @@ import {
 const segmenterZh = new Intl.Segmenter('zh', { granularity: 'word' });
 
 const App = (): ReactNode => {
+  // The text within the main search bar
+  const [searchTerm, setSearchTerm] = useState<string>('');
+
+  // The sequence of words within `searchTerm`
+  const [segments, setSegments] = useState<string[]>([]);
+
+  // The set of definitions associated with `searchTerm`
+  const [definitions, setDefinitions] = useState<TermDefinition[]>([]);
 
   // Handwriting canvas toggle
   const [isHandwritingOpen, setIsHandwritingOpen] = useState(false);
+  const offsetHandwriting = window.matchMedia('(width >= 30rem)').matches 
+    || definitions.length === 0
+
   const {
     refs: handwritingRefs,
     floatingStyles,
@@ -63,7 +74,7 @@ const App = (): ReactNode => {
     open: isHandwritingOpen,
     onOpenChange: setIsHandwritingOpen,
     middleware: [
-      offset(8),
+      offset(offsetHandwriting ? 8 : 60),
       flip(),
       shift({ padding: 16 }),
     ],
@@ -74,14 +85,7 @@ const App = (): ReactNode => {
   const click = useClick(context);
   const { getReferenceProps, getFloatingProps } = useInteractions([click]);
 
-  // The text within the main search bar
-  const [searchTerm, setSearchTerm] = useState<string>('');
-
-  // The sequence of words within `searchTerm`
-  const [segments, setSegments] = useState<string[]>([]);
-
-  // The set of definitions associated with `searchTerm`
-  const [definitions, setDefinitions] = useState<TermDefinition[]>([]);
+  
 
   // PaddleOCR service owns the loaded ONNX sessions until it is destroyed.
   const [ocrInProgress, setOcrInProgress] = useState<boolean>(true);
@@ -267,7 +271,6 @@ const App = (): ReactNode => {
 
   /**
    * Extracts character from canvas drawing using PaddleOCR
-   * @returns
    */
   const handleDrawingRecognize = async () => {
     if (!handwritingCanvasRef) return;
