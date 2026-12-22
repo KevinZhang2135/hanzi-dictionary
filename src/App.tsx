@@ -63,7 +63,7 @@ const App = (): ReactNode => {
     open: isHandwritingOpen,
     onOpenChange: setIsHandwritingOpen,
     middleware: [
-      offset(16),
+      offset(8),
       flip(),
       shift({ padding: 16 }),
     ],
@@ -377,7 +377,6 @@ const App = (): ReactNode => {
             {isHandwritingOpen && (
               <FloatingPortal>
                 <div
-                className="mt-2 mb-16 xs:mb-2"
                   ref={handwritingRefs.setFloating}
                   style={floatingStyles}
                   {...getFloatingProps()}

@@ -23,7 +23,6 @@ const HandwritingCanvas = (props: HandwritingCanvasProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isPenDown = useRef(false);
 
-
   useEffect(() => {
     const canvas = canvasRef?.current;
     if (!canvas) return;
@@ -159,7 +158,7 @@ const HandwritingCanvas = (props: HandwritingCanvasProps) => {
         onPointerCancel={onPenUp}
       />
       <div
-        className="flex gap-2
+        className="flex gap-2 text-sm md:text-base
           *:button *:py-1.5 *:cursor-pointer 
           *:transition-colors *:duration-300 
           *:hover:bg-rose-500 *:active:bg-rose-600"
